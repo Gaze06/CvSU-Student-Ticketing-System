@@ -438,6 +438,8 @@ th {
     min-width: 750px;
     width: 100%;
 }
+
+
 .nav-item {
     width: 100%;
     min-width: 0;
@@ -2071,6 +2073,7 @@ function dashboardContent(username) {
 }
 
 // TICKET TABLE
+
 function ticketTable() {
 
     let displayedTickets = tickets;
@@ -2088,58 +2091,61 @@ function ticketTable() {
     }
 
     return `
-        <table>
-            <thead>
-                <tr>
-                    <th>Ticket #</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th>Date</th>
-                    ${currentUser && currentUser.role === "Student" ? "<th>History</th>" : ""}
-                </tr>
-            </thead>
+        <div class="ticket-table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticket #</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        ${currentUser && currentUser.role === "Student" ? "<th>History</th>" : ""}
+                    </tr>
+                </thead>
 
-            <tbody>
-                ${displayedTickets.map(ticket => {
+                <tbody>
+                    ${displayedTickets.map(ticket => {
 
-                    let statusClass = "pending";
+                        let statusClass = "pending";
 
-                    if (ticket.status === "In Progress") {
-                        statusClass = "progress";
-                    }
+                        if (ticket.status === "In Progress") {
+                            statusClass = "progress";
+                        }
 
-                    if (ticket.status === "Resolved") {
-                        statusClass = "resolved";
-                    }
+                        if (ticket.status === "Resolved") {
+                            statusClass = "resolved";
+                        }
 
-                    return `
-                        <tr>
-                            <td>${escapeHTML(ticket.id)}</td>
-                            <td>${escapeHTML(ticket.type)}</td>
+                        return `
+                            <tr>
+                                <td>${escapeHTML(ticket.id)}</td>
+                                <td>${escapeHTML(ticket.type)}</td>
 
-                            <td>
-                                <span class="status ${statusClass}">
-                                    ${escapeHTML(ticket.status)}
-                                </span>
-                            </td>
+                                <td>
+                                    <span class="status ${statusClass}">
+                                        ${escapeHTML(ticket.status)}
+                                    </span>
+                                </td>
 
-                            <td>${escapeHTML(ticket.date)}</td>
+                                <td>${escapeHTML(ticket.date)}</td>
 
                                 ${currentUser && currentUser.role === "Student" ? `
-                            <td>
-                        <button onclick="viewTicketHistory('${escapeHTML(ticket.id)}')">
-                            View History
-        </button>
-                            </td>
-` : ""}
-                        </tr>
-                    `;
+                                    <td>
+                                        <button onclick="viewTicketHistory('${escapeHTML(ticket.id)}')">
+                                            View History
+                                        </button>
+                                    </td>
+                                ` : ""}
+                            </tr>
+                        `;
 
-                }).join("")}
-            </tbody>
-        </table>
+                    }).join("")}
+                </tbody>
+            </table>
+        </div>
     `;
 }
+
 
 async function viewTicketHistory(ticketNumber) {
     try {
@@ -2178,6 +2184,7 @@ async function viewTicketHistory(ticketNumber) {
 
 
 // SUBMIT TICKET FORM
+
 function submitForm() {
 
     return `
@@ -2189,12 +2196,34 @@ function submitForm() {
 
             <form class="ticket-form" id="ticketForm">
 
-                <input
+                <select
                     id="ticketType"
-                    type="text"
-                    placeholder="Concern Type"
                     required
                 >
+                    <option value="" disabled selected>
+                        Select Concern Type
+                    </option>
+
+                    <option value="Academic Concern">
+                        Academic Concern
+                    </option>
+
+                    <option value="Enrollment/Registration">
+                        Enrollment/Registration
+                    </option>
+
+                    <option value="School Email">
+                        School Email
+                    </option>
+
+                    <option value="ID Request">
+                        ID Request
+                    </option>
+
+                    <option value="Others">
+                        Others
+                    </option>
+                </select>
 
                 <textarea
                     id="ticketDescription"
@@ -2211,6 +2240,7 @@ function submitForm() {
         </div>
     `;
 }
+
 
 // OPEN SUBMIT PAGE
 function openSubmitPage() {
