@@ -84,6 +84,16 @@ const db = mysql.createPool({
     queueLimit: 0
 });
 
+// TEST DATABASE CONNECTION
+db.getConnection()
+    .then(connection => {
+        console.log("DATABASE CONNECTED SUCCESSFULLY!");
+        connection.release();
+    })
+    .catch(err => {
+        console.error("DATABASE CONNECTION FAILED:", err);
+    });
+
 // Local development only
     allowPublicKeyRetrieval: true
 // TEST DATABASE CONNECTION
