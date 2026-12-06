@@ -55,6 +55,10 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, "public")));
 
+app.get("/", (req, res) => {
+    res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
 // MYSQL CONNECTION
 const db = mysql.createPool({
     host: process.env.DB_HOST,
