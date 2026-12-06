@@ -49,15 +49,19 @@ app.use((req, res, next) => {
         return next();
     }
 
-    const allowedOrigin = "http://localhost:3000";
+    const allowedOrigins = [
+    "http://localhost:3000",
+    "https://cvsu-student-ticketing-system-production.up.railway.app"
+];
+
     const requestOrigin = req.get("origin");
 
-    if (requestOrigin !== allowedOrigin) {
-        return res.status(403).json({
-            success: false,
-            message: "Request origin not allowed."
-        });
-    }
+    if (!allowedOrigins.includes(requestOrigin)) {
+    return res.status(403).json({
+        success: false,
+        message: "Request origin not allowed."
+    });
+}
 
     next();
 });
