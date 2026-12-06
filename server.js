@@ -5,6 +5,15 @@ const helmet = require("helmet");
 require("dotenv").config();
 
 const path = require("path");
+const fs = require("fs");
+
+console.log("APP DIRECTORY:", __dirname);
+console.log("PUBLIC DIRECTORY EXISTS:",
+    fs.existsSync(path.join(__dirname, "public"))
+);
+console.log("INDEX FILE EXISTS:",
+    fs.existsSync(path.join(__dirname, "public", "index.html"))
+);
 
 const app = express();
 app.use(helmet({
