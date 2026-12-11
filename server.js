@@ -2,7 +2,12 @@ const session = require("express-session");
 const express = require("express");
 const mysql = require("mysql2/promise");
 const helmet = require("helmet");
+const { OAuth2Client } = require("google-auth-library");
 require("dotenv").config();
+
+const googleClient = new OAuth2Client(
+    process.env.GOOGLE_CLIENT_ID
+);
 
 const path = require("path");
 const fs = require("fs");
@@ -17,9 +22,35 @@ console.log("INDEX FILE EXISTS:",
 
 const app = express();
 app.use(helmet({
+
+    crossOriginOpenerPolicy: {
+    policy: "same-origin-allow-popups"
+},
     contentSecurityPolicy: {
         directives: {
-            "script-src-attr": ["'unsafe-inline'"]
+            "script-src": [
+                "'self'",
+                "https://accounts.google.com/gsi/client"
+            ],
+            "script-src-attr": ["'unsafe-inline'"],
+            "frame-src": [
+                "'self'",
+                "https://accounts.google.com/gsi/"
+            ],
+            "connect-src": [
+                "'self'",
+                "https://accounts.google.com/gsi/"
+            ],
+            "style-src": [
+                "'self'",
+                "'unsafe-inline'",
+                "https://accounts.google.com/gsi/style"
+            ],
+            "img-src": [
+                "'self'",
+                "data:",
+                "https://*.googleusercontent.com"
+            ]
         }
     }
 }));
@@ -79,10 +110,17 @@ const db = mysql.createPool({
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+
+    // Allow RSA public-key retrieval only for local development
+    ...(process.env.DB_HOST === "localhost"
+        ? { allowPublicKeyRetrieval: true }
+        : {}),
+
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0
 });
+
 
 // TEST DATABASE CONNECTION
 db.getConnection()
@@ -94,12 +132,25 @@ db.getConnection()
         console.error("DATABASE CONNECTION FAILED:", err);
     });
 
-// Local development only
-    allowPublicKeyRetrieval: true
-// TEST DATABASE CONNECTION
-
 app.get("/api/db-test", async (req, res) => {
     try {
+
+        // CHECK LOGIN
+        if (!req.session.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Please log in first."
+            });
+        }
+
+        // ADMIN ACCESS ONLY
+        if (req.session.user.role !== "Admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Admin access required."
+            });
+        }
+
         const [rows] = await db.query("SHOW TABLES");
 
         res.json({
@@ -109,124 +160,304 @@ app.get("/api/db-test", async (req, res) => {
         });
 
     } catch (error) {
-    console.error("MYSQL ERROR:", error);
-
-    res.status(500).json({
-        success: false,
-        message: "Database connection failed.",
-    });
-}
-    
-});
-
-// STUDENT REGISTRATION API
-
-const bcrypt = require("bcrypt");
-
-app.post("/api/register", async (req, res) => {
-    try {
-        const {
-            fullName,
-            username,
-            password,
-            confirmPassword
-        } = req.body;
-
-// CHECK INPUT TYPES
-if (
-    typeof fullName !== "string" ||
-    typeof username !== "string" ||
-    typeof password !== "string" ||
-    typeof confirmPassword !== "string"
-) {
-    return res.status(400).json({
-        success: false,
-        message: "Invalid input format."
-    });
-}
-
-// CHECK REQUIRED FIELDS
-if (
-    !fullName.trim() ||
-    !username.trim() ||
-    !password ||
-    !confirmPassword
-) {
-    return res.status(400).json({
-        success: false,
-        message: "Please fill in all required fields."
-    });
-}
-
-// CHECK INPUT LENGTHS
-if (fullName.trim().length > 100 || username.trim().length > 50) {
-    return res.status(400).json({
-        success: false,
-        message: "Name or username is too long."
-    });
-}
-
-
-        // CHECK PASSWORD MATCH
-        if (password !== confirmPassword) {
-            return res.status(400).json({
-                success: false,
-                message: "Passwords do not match."
-            });
-        }
-
-        // CHECK PASSWORD LENGTH
-        if (password.length < 8) {
-            return res.status(400).json({
-                success: false,
-                message: "Password must be at least 8 characters."
-            });
-        }
-
-        // CHECK EXISTING USERNAME
-        const [existingUser] = await db.execute(
-            "SELECT user_id FROM users WHERE username = ?",
-            [username.trim()]
-        );
-
-        if (existingUser.length > 0) {
-            return res.status(409).json({
-                success: false,
-                message: "Username already exists."
-            });
-        }
-
-        // HASH PASSWORD
-        const hashedPassword = await bcrypt.hash(password, 12);
-
-
-        // SAVE USER TO DATABASE
-        const [result] = await db.execute(
-            `INSERT INTO users
-            (full_name, username, password, role)
-            VALUES (?, ?, ?, 'Student')`,
-            [
-                fullName.trim(),
-                username.trim(),
-                hashedPassword
-            ]
-        );
-
-        res.status(201).json({
-            success: true,
-            message: "Student registered successfully!",
-            userId: result.insertId
-        });
-
-    } catch (error) {
-        console.error("REGISTRATION ERROR:", error);
+        console.error("MYSQL ERROR:", error);
 
         res.status(500).json({
             success: false,
-            message: "Registration failed."
+            message: "Database connection failed."
         });
     }
 });
+
+// AUTHENTICATION
+const bcrypt = require("bcrypt");
+
+// CURRENT TERMS AND CONDITIONS VERSION
+const CURRENT_TERMS_VERSION = "1.0";
+
+
+// CHECK IF STUDENT HAS ACCEPTED THE CURRENT TERMS VERSION
+async function requireAcceptedTerms(req, res, next) {
+    try {
+        if (!req.session.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Please log in first."
+            });
+        }
+
+        // Admin and Staff are not affected
+        if (req.session.user.role !== "Student") {
+            return next();
+        }
+
+        const [rows] = await db.execute(
+            `SELECT terms_accepted_version
+             FROM users
+             WHERE user_id = ?`,
+            [req.session.user.userId]
+        );
+
+
+        if (
+            rows.length === 0 ||
+            rows[0].terms_accepted_version !== CURRENT_TERMS_VERSION
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Please accept the current Terms and Conditions first."
+            });
+        }
+
+        next();
+
+    } catch (error) {
+        console.error("TERMS CHECK ERROR:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to verify Terms and Conditions acceptance."
+        });
+    }
+}
+
+
+// GOOGLE SIGN-IN CONFIGURATION
+app.get("/api/auth/google-config", (req, res) => {
+
+    if (!process.env.GOOGLE_CLIENT_ID) {
+        return res.status(500).json({
+            success: false,
+            message: "Google Client ID is not configured."
+        });
+    }
+
+    res.json({
+        success: true,
+        clientId: process.env.GOOGLE_CLIENT_ID
+    });
+
+});
+
+
+// GOOGLE STUDENT SIGN-IN API
+app.post("/api/auth/google", async (req, res) => {
+    try {
+        const { credential } = req.body;
+
+        if (typeof credential !== "string" || !credential) {
+            return res.status(400).json({
+                success: false,
+                message: "Google credential is required."
+            });
+        }
+
+        // VERIFY GOOGLE ID TOKEN
+        const ticket = await googleClient.verifyIdToken({
+            idToken: credential,
+            audience: process.env.GOOGLE_CLIENT_ID
+        });
+
+        const payload = ticket.getPayload();
+
+        // VERIFY GOOGLE ACCOUNT DETAILS
+        if (
+            !payload ||
+            !payload.sub ||
+            !payload.email ||
+            payload.email_verified !== true
+        ) {
+            return res.status(401).json({
+                success: false,
+                message: "Unable to verify your Google account."
+            });
+        }
+
+        const email = payload.email.trim().toLowerCase();
+
+        // ONLY VERIFIED CVSU EMAILS ARE ALLOWED
+        if (!email.endsWith("@cvsu.edu.ph")) {
+            return res.status(403).json({
+                success: false,
+                message: "Please use your official CvSU Google account."
+            });
+        }
+
+    // FIND EXISTING STUDENT USING GOOGLE ID OR EMAIL
+    const [existingUsers] = await db.execute(
+    `SELECT
+        user_id,
+        full_name,
+        username,
+        email,
+        google_id,
+        role,
+        terms_accepted_version,
+        terms_accepted_at
+     FROM users
+     WHERE google_id = ? OR email = ?
+     LIMIT 1`,
+    [payload.sub, email]
+    );
+
+    let user;
+
+    if (existingUsers.length > 0) {
+    user = existingUsers[0];
+
+    // PREVENT LINKING A GOOGLE ACCOUNT TO ANOTHER USER
+    if (
+        user.role !== "Student" ||
+        (user.google_id && user.google_id !== payload.sub) ||
+        (user.email && user.email.toLowerCase() !== email)
+    ) {
+        return res.status(403).json({
+            success: false,
+            message: "This Google account cannot be linked to the existing account."
+        });
+    }
+
+    // LINK GOOGLE ID IF THIS ACCOUNT HAS NOT BEEN LINKED
+    if (!user.google_id) {
+        await db.execute(
+            `UPDATE users SET google_id = ? WHERE user_id = ?`,
+            [payload.sub, user.user_id]
+        );
+    }
+}
+
+else {
+    // GET STUDENT NAME FROM VERIFIED GOOGLE PROFILE
+    const fullName = payload.name;
+
+    if (!fullName || !fullName.trim()) {
+        return res.status(400).json({
+            success: false,
+            message: "Your Google profile must have a name."
+        });
+    }
+
+    // GENERATE A UNIQUE USERNAME
+    const baseUsername = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "");
+    const username = `${baseUsername}_${payload.sub.slice(-6)}`;
+
+    // CREATE NEW STUDENT ACCOUNT
+    const [result] = await db.execute(
+        `INSERT INTO users
+        (full_name, username, email, google_id, password, role)
+        VALUES (?, ?, ?, ?, NULL, 'Student')`,
+        [fullName.trim(), username, email, payload.sub]
+    );
+
+    user = {
+        user_id: result.insertId,
+        full_name: fullName.trim(),
+        username,
+        email,
+        google_id: payload.sub,
+        role: "Student"
+    };
+}
+    // REGENERATE SESSION ID AFTER GOOGLE LOGIN
+    req.session.regenerate((error) => {
+    if (error) {
+        console.error("GOOGLE SESSION ERROR:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Login failed. Please try again."
+        });
+    }
+
+    // CREATE STUDENT SESSION
+    req.session.user = {
+        userId: user.user_id,
+        name: user.full_name,
+        username: user.username,
+        role: "Student"
+    };
+
+    // SAVE SESSION BEFORE RESPONDING
+    req.session.save((error) => {
+        if (error) {
+            console.error("GOOGLE SESSION SAVE ERROR:", error);
+
+            return res.status(500).json({
+                success: false,
+                message: "Login failed. Please try again."
+            });
+        }
+
+    res.json({
+        success: true,
+        message: "Google sign-in successful!",
+        user: req.session.user,
+         requiresTermsAcceptance:
+        user.terms_accepted_version !== CURRENT_TERMS_VERSION
+        });
+    });
+});
+
+
+    } catch (error) {
+        console.error("GOOGLE SIGN-IN ERROR:", error);
+
+        return res.status(401).json({
+            success: false,
+            message: "Google sign-in failed. Please try again."
+        });
+    }
+
+    
+});
+
+// ACCEPT TERMS AND CONDITIONS
+app.post("/api/terms/accept", async (req, res) => {
+    try {
+        // Check if the user is logged in
+        if (!req.session.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Please sign in first."
+            });
+        }
+
+        // Only Students can accept student terms
+        if (req.session.user.role !== "Student") {
+            return res.status(403).json({
+                success: false,
+                message: "Only students can accept these terms."
+            });
+        }
+
+        // Save acceptance in MySQL
+        await db.execute(
+            `UPDATE users
+             SET terms_accepted_version = ?,
+                 terms_accepted_at = NOW()
+             WHERE user_id = ?`,
+            [
+                CURRENT_TERMS_VERSION,
+                req.session.user.userId
+            ]
+        );
+
+        res.json({
+            success: true,
+            message: "Terms and Conditions accepted."
+        });
+
+    } catch (error) {
+        console.error("TERMS ACCEPTANCE ERROR:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to save your acceptance."
+        });
+    }
+});
+
+
 
 
 // STUDENT / STAFF / ADMIN LOGIN API
@@ -284,6 +515,14 @@ app.post("/api/login", async (req, res) => {
         }
 
         const user = rows[0];
+
+        // ONLY ADMIN AND STAFF CAN USE USERNAME/PASSWORD LOGIN
+        if (!["Admin", "Staff"].includes(user.role)) {
+            return res.status(403).json({
+             success: false,
+             message: "Students must sign in using their official CvSU Google account."
+         });
+    }
 
         // VERIFY PASSWORD USING BCRYPT
         const passwordMatch = await bcrypt.compare(
@@ -348,7 +587,7 @@ app.post("/api/login", async (req, res) => {
     });
 
     // STUDENT SUBMIT TICKET API
-    app.post("/api/tickets", async (req, res) => {
+    app.post("/api/tickets", requireAcceptedTerms, async (req, res) => {
     try {
         if (!req.session.user) {
             return res.status(401).json({
@@ -409,9 +648,8 @@ app.post("/api/login", async (req, res) => {
     }
     });
 
-
  // STUDENT VIEW OWN TICKETS API
-    app.get("/api/tickets/mine", async (req, res) => {
+    app.get("/api/tickets/mine", requireAcceptedTerms, async (req, res) => {
     try {
         if (!req.session.user) {
             return res.status(401).json({
@@ -456,7 +694,7 @@ app.post("/api/login", async (req, res) => {
     });
 
 // STUDENT VIEW TICKET HISTORY API
-app.get("/api/tickets/:ticketNumber/history", async (req, res) => {
+app.get("/api/tickets/:ticketNumber/history", requireAcceptedTerms, async (req, res) => {
         
     try {
         if (!req.session.user) {
@@ -731,7 +969,7 @@ app.patch("/api/tickets/:ticketNumber/status", async (req, res) => {
     }
 });
 
-app.get("/api/notifications", async (req, res) => {
+app.get("/api/notifications", requireAcceptedTerms, async (req, res) => {
     try {
         if (!req.session.user) {
             return res.status(401).json({
@@ -765,7 +1003,7 @@ app.get("/api/notifications", async (req, res) => {
 
 
 // MARK ALL NOTIFICATIONS AS READ
-app.patch("/api/notifications/read-all", async (req, res) => {
+app.patch("/api/notifications/read-all", requireAcceptedTerms, async (req, res) => {
     try {
         if (!req.session.user) {
             return res.status(401).json({

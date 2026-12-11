@@ -123,6 +123,41 @@ button {
     background: #174b87;
 }
 
+/* STUDENT GOOGLE LOGIN DESIGN */
+
+.student-login-section {
+    background: #eef5fc;
+    border: 1px solid #c5d9ef;
+    border-radius: 12px;
+    padding: 18px 14px;
+    margin-top: 10px;
+    text-align: center;
+}
+
+.student-login-section h2 {
+    font-size: 19px;
+    color: #174a7e;
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.student-login-section p {
+    color: #53677d;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+#googleSignInButton {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+.login-content .system-name {
+    margin-bottom: 30px;
+}
+
 .forgot {
     display: block;
     margin-top: 22px;
@@ -562,6 +597,122 @@ th {
     font-weight: bold;
 }
 
+/* TERMS AND CONDITIONS MODAL */
+#termsModal {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.terms-modal-content {
+    background: #ffffff;
+    width: 100%;
+    max-width: 550px;
+    max-height: 85vh;
+    padding: 28px;
+    border-radius: 14px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.terms-modal-content h2 {
+    color: #174a7e;
+    font-size: 23px;
+    margin: 0;
+    text-align: center;
+}
+
+.terms-modal-body {
+    overflow-y: auto;
+    max-height: 45vh;
+    padding: 15px;
+    background: #f5f8fc;
+    border: 1px solid #dce5ef;
+    border-radius: 8px;
+    color: #34465a;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.terms-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: #34465a;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.terms-checkbox input {
+    margin-top: 3px;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+}
+
+#acceptTermsButton {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 8px;
+    background: #174a7e;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#acceptTermsButton:disabled {
+    background: #aab7c5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .terms-modal-content {
+        padding: 20px;
+        max-height: 90vh;
+    }
+
+    .terms-modal-content h2 {
+        font-size: 20px;
+    }
+
+    .terms-modal-body {
+        max-height: 50vh;
+    }
+}
+
+/* DATA PRIVACY FOOTER */
+.privacy-footer {
+    width: 100%;
+    margin: 20px auto 0;
+    padding: 18px 22px;
+    background: #ffffff;
+    border-top: 1px solid #d4dfe9;
+    color: #53677d;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.privacy-footer h3 {
+    color: #174a7e;
+    font-size: 15px;
+    margin-bottom: 8px;
+}
+
+.privacy-footer p {
+    margin-bottom: 7px;
+}
+
 `;
 
 document.head.appendChild(style);
@@ -580,6 +731,31 @@ function logo() {
     `;
 }
 
+// DATA PRIVACY FOOTER
+function privacyFooter() {
+    return `
+        <footer class="privacy-footer">
+            <h3>Data Privacy</h3>
+            <p>
+                The CvSU Student Concern and Request Ticketing System
+                collects and processes information such as student account
+                details, submitted concerns, ticket updates, and notifications
+                to manage student requests.
+            </p>
+            <p>
+                Access to system information is restricted according to
+                user roles. Please provide accurate information and avoid
+                including unnecessary sensitive personal information in
+                your submissions.
+            </p>
+            <p>
+                By using this system, you acknowledge that your submitted
+                information will be used for handling your concerns and
+                requests.
+            </p>
+        </footer>
+    `;
+}
 
 // LOGIN PAGE
 function showLogin() {
@@ -604,13 +780,28 @@ function showLogin() {
                     Request Ticketing System
                 </div>
 
-                <h2>Login</h2>
+                <div class="student-login-section">
+
+                 <h2>Student Login</h2>
+
+                <p>
+                    Welcome, CvSU student!<br>
+                     Sign in using your official @cvsu.edu.ph Google account.
+                 </p>
+
+                    <div id="googleSignInButton"></div>
+
+                </div>
+
+                <hr style="margin:25px 0;">
+
+                <h2>Admin / Staff Login</h2>
 
                 <form id="loginForm">
 
                     <input class="login-input"
                         id="username"
-                        placeholder="Student/Staff ID or Username"
+                        placeholder="Username"
                         required>
 
                     <input class="login-input"
@@ -628,226 +819,249 @@ function showLogin() {
                 <span class="forgot" id="forgot">
                     Forgot Password?
                 </span>
-
-                <p style="margin-top:20px;font-size:14px">
-                    Don't have an account?
-                    <a href="#" id="registerLink">
-                        Register Here
-                    </a>
-                </p>
-
+                
             </div>
-
+            ${privacyFooter()}
         </div>
     `;
-document.getElementById("loginForm").onsubmit =
-async function(event) {
 
-    event.preventDefault();
+    // ADMIN / STAFF LOGIN
+    document.getElementById("loginForm").onsubmit =
+    async function(event) {
 
-    const username =
-        document.getElementById("username").value.trim();
-
-    const password =
-        document.getElementById("password").value;
-
-    try {
-
-        const response = await fetch("/api/login", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                username: username,
-                password: password
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            alert(data.message || "Login failed.");
-            return;
-        }
-
-        // SAVE LOGGED-IN USER
-        currentUser = data.user;
-
-        // OPEN DASHBOARD
-        showDashboard();
-
-    } catch (error) {
-
-        console.error("LOGIN ERROR:", error);
-
-        alert("Cannot connect to the server. Please try again.");
-
-    }
-};
-
-
-    document.getElementById("registerLink").onclick =
-    function(event) {
         event.preventDefault();
-        showRegistration();
+
+        const username =
+            document.getElementById("username").value.trim();
+
+        const password =
+            document.getElementById("password").value;
+
+        try {
+
+            const response = await fetch("/api/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username: username,
+                    password: password
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.message || "Login failed.");
+                return;
+            }
+
+            currentUser = data.user;
+            showDashboard();
+
+        } catch (error) {
+
+            console.error("LOGIN ERROR:", error);
+
+            alert("Cannot connect to the server. Please try again.");
+
+        }
     };
 
     document.getElementById("forgot").onclick = function() {
         alert("Please contact the system administrator.");
     };
-}
-
-async function logout() {
-    try {
-        const response = await fetch("/api/logout", {
-            method: "POST"
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            alert(data.message || "Logout failed.");
-            return;
-        }
-
-        // CLEAR USER DATA
-        currentUser = null;
-        mysqlAllTickets = [];
-        mysqlTickets = [];
-        mysqlNotifications = [];
-        mysqlUsers = [];
-        mysqlStaff = [];
-
-        showLogin();
-
-    } catch (error) {
-        console.error("LOGOUT ERROR:", error);
-        alert("Unable to logout. Please try again.");
-    }
+    initializeGoogleSignIn();
 }
 
 
-// STUDENT REGISTRATION
-
-function showRegistration() {
-
-    app.innerHTML = `
-        <div class="login-container">
-
-            <div class="login-title">
-                Student Registration
-            </div>
-
-            <div class="login-content">
-
-                <img src="cvsu-logo.png"
-                     class="school-logo"
-                     alt="CvSU Logo">
-
-                <div class="system-name">
-                    Create Student Account
-                </div>
-
-                <form id="registrationForm">
-
-                    <input class="login-input"
-                        id="regName"
-                        placeholder="Full Name"
-                        required>
-
-                    <input class="login-input"
-                        id="regUsername"
-                        placeholder="Student ID / Username"
-                        required>
-
-                    <input class="login-input"
-                        id="regPassword"
-                        type="password"
-                        placeholder="Create Password"
-                        required>
-
-                    <input class="login-input"
-                        id="confirmPassword"
-                        type="password"
-                        placeholder="Confirm Password"
-                        required>
-
-                    <button class="login-btn" type="submit">
-                        Register
-                    </button>
-
-                </form>
-
-                <p style="margin-top:20px">
-                    Already have an account?
-                    <a href="#" id="backLogin">
-                        Login Here
-                    </a>
-                </p>
-
-            </div>
-        </div>
-    `;
-
-  
-document.getElementById("registrationForm")
-.onsubmit = async function(event) {
-
-    event.preventDefault();
-
-    const name =
-        document.getElementById("regName").value.trim();
-
-    const username =
-        document.getElementById("regUsername").value.trim();
-
-    const password =
-        document.getElementById("regPassword").value;
-
-    const confirmPassword =
-        document.getElementById("confirmPassword").value;
+ // GOOGLE STUDENT SIGN-IN
+async function handleGoogleCredential(response) {
 
     try {
-        const response = await fetch("/api/register", {
+
+        const result = await fetch("/api/auth/google", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                fullName: name,
-                username: username,
-                password: password,
-                confirmPassword: confirmPassword
+                credential: response.credential
             })
         });
 
-        const data = await response.json();
+        const data = await result.json();
 
-        if (!response.ok) {
-            alert(data.message || "Registration failed.");
+        if (!result.ok) {
+            alert(data.message || "Google Sign-In failed.");
             return;
         }
 
-        alert("Registration successful! You can now login.");
-        showLogin();
+currentUser = data.user;
+
+console.log("GOOGLE LOGIN RESPONSE:", data);
+console.log("REQUIRES TERMS:", data.requiresTermsAcceptance);
+
+if (data.requiresTermsAcceptance) {
+    showTermsModal();
+} else {
+    showDashboard();
+}
 
     } catch (error) {
-        console.error("REGISTRATION ERROR:", error);
-        alert("Cannot connect to the server. Please try again.");
+
+        console.error("GOOGLE LOGIN ERROR:", error);
+
+        alert("Unable to connect to the server. Please try again.");
+
     }
-};
-
-document.getElementById("backLogin").onclick =
-function(event) {
-    event.preventDefault();
-    showLogin();
-};
-
 }
 
 
+function showTermsModal() {
+    const modal = document.createElement("div");
 
+    modal.id = "termsModal";
+
+    modal.innerHTML = `
+        <div class="terms-modal-content">
+            <h2>Terms and Conditions</h2>
+
+            <div class="terms-modal-body">
+                <p>
+                    Welcome to the CvSU Student Concern and Request
+                    Ticketing System.
+                </p>
+
+                <p>
+                    By using this system, you agree to provide accurate
+                    information when submitting concerns and requests.
+                </p>
+
+                <p>
+                    You are responsible for keeping your account secure
+                    and using the system appropriately.
+                </p>
+
+                <p>
+                    Information submitted through this system will be
+                    used to process and manage your student concerns
+                    and requests.
+                </p>
+
+                <p>
+                    Please read the Data Privacy information before
+                    continuing.
+                </p>
+            </div>
+
+            <label class="terms-checkbox">
+                <input type="checkbox" id="acceptTermsCheckbox">
+                I have read and agree to the Terms and Conditions.
+            </label>
+
+            <button id="acceptTermsButton" disabled>
+                Continue
+            </button>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const checkbox = document.getElementById("acceptTermsCheckbox");
+    const button = document.getElementById("acceptTermsButton");
+
+    checkbox.addEventListener("change", () => {
+        button.disabled = !checkbox.checked;
+    });
+
+    button.addEventListener("click", acceptTermsAndContinue);
+}
+
+// SAVE TERMS ACCEPTANCE AND CONTINUE
+async function acceptTermsAndContinue() {
+    const button = document.getElementById("acceptTermsButton");
+
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    try {
+        const result = await fetch("/api/terms/accept", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            }
+        });
+
+        const data = await result.json();
+
+        if (!result.ok) {
+            alert(data.message || "Unable to save acceptance.");
+            button.disabled = false;
+            button.textContent = "Continue";
+            return;
+        }
+
+        document.getElementById("termsModal").remove();
+
+        showDashboard();
+
+    } catch (error) {
+        console.error("TERMS ACCEPTANCE ERROR:", error);
+
+        alert("Unable to connect to the server. Please try again.");
+
+        button.disabled = false;
+        button.textContent = "Continue";
+    }
+}
+
+
+// INITIALIZE GOOGLE SIGN-IN
+
+async function initializeGoogleSignIn() {
+
+    const button = document.getElementById("googleSignInButton");
+
+    if (!button) return;
+
+    try {
+
+        const configResponse = await fetch("/api/auth/google-config");
+        const config = await configResponse.json();
+
+        if (!configResponse.ok) {
+            throw new Error(config.message || "Google configuration failed.");
+        }
+
+        if (!window.google || !window.google.accounts) {
+            throw new Error("Google Identity Services has not loaded.");
+        }
+
+        window.google.accounts.id.initialize({
+            client_id: config.clientId,
+            callback: handleGoogleCredential,
+            hd: "cvsu.edu.ph"
+        });
+
+        window.google.accounts.id.renderButton(button, {
+            theme: "outline",
+            size: "large",
+            text: "signin_with",
+            shape: "rectangular",
+            width: 280
+        });
+
+    } catch (error) {
+
+        console.error("GOOGLE SIGN-IN ERROR:", error);
+
+        button.innerHTML =
+            "<p>Google Sign-In is currently unavailable.</p>";
+
+    }
+}
 
 // Demo accounts
 let users = JSON.parse(localStorage.getItem("users")) || [
@@ -1302,6 +1516,7 @@ function showDashboard() {
                     ${roleDashboard()}
                 </main>
             </div>
+            ${privacyFooter()}
         </div>
     `;
 
@@ -2312,6 +2527,29 @@ document.addEventListener("submit", async function(event) {
         }
     }
 });
+
+// LOGOUT FUNCTION
+async function logout() {
+    try {
+        const response = await fetch("/api/logout", {
+            method: "POST"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            alert(data.message || "Logout failed.");
+            return;
+        }
+
+        currentUser = null;
+        showLogin();
+
+    } catch (error) {
+        console.error("LOGOUT ERROR:", error);
+        alert("Unable to logout. Please try again.");
+    }
+}
 
 
 // BASIC HTML ESCAPING
